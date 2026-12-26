@@ -1,0 +1,23 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.local
+client_secret*.json
+service-account*.json
+
+# Local data / runtime outputs
+*.db
+*.sqlite
+*.sqlite3
+private/
+data/
+logs/
+exports/
+
+# Dependencies, OS and Editor/Vault metadata
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+.obsidian/
