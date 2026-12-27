@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.1.0",
+  "description": "Stack-agnostic golden test fixtures enforcing Search-to-Lead Workbench accuracy, hygiene, anomaly-detection, and zero-NaN invariants. Feed into your chosen test runner (node:test, pytest, go test, etc.).",
+  "fixtures": [
+    {
+      "id": "pure_self_region_window_no_fallback",
+      "ruleRef": "W4A-Redline-3",
+      "description": "When every country row in the selected window belongs to the excluded self-test region, the filtered result MUST be 0 and MUST NOT fall back to the unfiltered host table.",
+      "input": {
+        "excludedRegions": ["XX"],
+        "hostTableTotalSessions": 12,
+        "countryRows": [
+          { "date": "2026-12-20", "country": "XX", "sessions": 12, "engagedSessions": 8 }
+        ]
+      },
+      "expected": {
+        "hasAnyCountryRow": true,
+        "didFallbackToHostTable": false,
+        "filteredSessions": 0,
+        "filteredEngagedSessions": 0
+      }
+    },
+    {
+      "id": "cross_layer_no_double_count_and_no_static_dilution",
+      "ruleRef": "W4A-Redline-1",
+      "description": "Cross-layer composition runs only on the date intersection of edge and origin logs; edge 403/429 deducts origin 403/429, 404 counts only from origin, and static cache hits stay outside the malicious-rate denominator.",
+      "input": {
+        "dateUtc": "2026-12-24",
+        "edge": {
+          "present": true,
+          "cachedStaticHits": 800,
+          "status403": 160,
+          "status429": 10,
+          "status404": 130
+        },
+        "origin": {
+          "present": true,
+          "nonStaticRequests": 400,
+          "status403": 20,
+          "status429": 0,
+          "status404": 120,
+          "humanRequests": 40,
+          "verifiedBotRequests": 100,
+          "noiseRequests": 240
+        }
+      },
+      "expected": {
+        "dateInIntersection": true,
+        "netEdgeHardBlocks": 150,
+        "nonStaticTotalEntry": 550,
+        "maliciousTotal": 390,
+        "maliciousRatePct": 70.9,
+        "staticCacheInDenominator": false
+      }
+    },
+    {
+      "id": "legacy_browser_regex_no_firefox_155_false_positive",
+      "ruleRef": "W4B-AntiFalsePositive-1",
+      "description": "Ancient-browser regexes MUST anchor the decimal dot and bound the low version ceiling so modern/future releases like Firefox/155.0 and Chrome/180.0 are never misclassified as spoofed bots.",
+      "input": {
+        "patternFirefoxBelow110": "Firefox/(?:[1-9]\\d?|10\\d)\\.",
+        "patternChromeBelow90": "Chrome/(?:[1-8]?\\d)\\.",
+        "userAgents": [
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:155.0) Gecko/20100101 Firefox/155.0",
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/180.0.0.0 Safari/537.36",
+          "Mozilla/5.0 (Windows NT 6.1; rv:105.0) Gecko/20100101 Firefox/105.0",
+          "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/79.0.3945.88 Safari/537.36"
+        ]
+      },
+      "expected": {
+        "flagged": [false, false, true, true]
+      }
+    },
+    {
+      "id": "low_sample_adequacy_gate_wilson_ci",
+      "ruleRef": "W4A-Redline-8",
+      "description": "Pages or funnel steps with fewer than 100 real visitors MUST disable conversion-rate ranking and surface the wide Wilson 95% confidence interval.",
+      "input": {
+        "page": "/solutions/example",
+        "realVisitors": 10,
+        "conversions": 1,
+        "minAdequateSample": 100,
+        "confidenceZ": 1.959963984540054
+      },
+      "expected": {
+        "observedCvr": 0.1,
+        "sampleAdequate": false,
+        "rankDisabled": true,
+        "wilson95LowerApprox": 0.0179,
+        "wilson95UpperApprox": 0.4042,
+        "tolerance": 0.0005
+      }
+    },
+    {
+      "id": "gsc_bot_click_4_signal_anomaly",
+      "ruleRef": "W4A-Redline-7",
+      "description": "Flag pages triggering >=2 of the 4 GSC bot-click signals (desktop vs mobile divergence, deep-SERP high CTR, GSC/GA4 arrival gap, language-country mismatch) and exclude them from CRO ranking.",
+      "input": {
+        "page": "/guides/example",
+        "desktopClicksToday": 60,
+        "desktopClicks7dMedian": 10,
+        "mobileClicksDeltaPct": 5,
+        "avgPosition": 44.0,
+        "ctrPct": 11.0,
+        "gscClicksSettled": 40,
+        "ga4GoogleOrganicLandingsSettled": 5,
+        "targetMarketMismatch": false
+      },
+      "expected": {
+        "signalsTriggered": [
+          "desktop_mobile_divergence",
+          "deep_serp_abnormal_ctr",
+          "gsc_ga4_arrival_gap"
+        ],
+        "signalCount": 3,
+        "botClickSuspected": true,
+        "excludedFromCroRanking": true
+      }
+    },
+    {
+      "id": "zero_tracking_site_no_nan",
+      "ruleRef": "W1-MultiSite-ZeroTrack",
+      "description": "Zero-tracking static sites without GA4, VPS logs, or RUM must coerce missing numeric fields to finite non-negative integers (estimatedVisitors = safeUniques > 0 ? Math.min(safeUniques, safePageViews) : safePageViews) and emit no NaN or undefined metrics in API or AI briefs.",
+      "input": {
+        "siteId": "static-trust-site",
+        "capabilities": {
+          "ga4Enabled": false,
+          "vpsEnabled": false,
+          "rumEnabled": false
+        },
+        "edge": {
+          "uniques": null,
+          "pageViews": 188,
+          "requests": 1492
+        }
+      },
+      "expected": {
+        "safeUniques": 0,
+        "safePageViews": 188,
+        "estimatedVisitors": 188,
+        "containsNaN": false,
+        "aiBriefOmitsGa4Section": true
+      }
+    },
+    {
+      "id": "module4_landing_page_join_not_page_path",
+      "ruleRef": "W3-Module4-JoinKey",
+      "description": "When a Google Organic visitor lands on /solutions/a and later submits the form on /contact, Module 4 MUST credit the conversion to /solutions/a via GA4 landingPage (filtered to Organic Search / google), never /contact via pagePath.",
+      "input": {
+        "gscRows": [
+          { "page": "/solutions/a", "clicks": 15, "impressions": 220 },
+          { "page": "/contact", "clicks": 0, "impressions": 10 }
+        ],
+        "ga4ConversionRows": [
+          {
+            "channelGroup": "Organic Search",
+            "source": "google",
+            "landingPage": "/solutions/a",
+            "pagePath": "/contact",
+            "conversions": 2
+          },
+          {
+            "channelGroup": "Direct",
+            "source": "(direct)",
+            "landingPage": "/contact",
+            "pagePath": "/contact",
+            "conversions": 1
+          }
+        ]
+      },
+      "expected": {
+        "joined": [
+          { "page": "/solutions/a", "gscClicks": 15, "googleOrganicConversions": 2 },
+          { "page": "/contact", "gscClicks": 0, "googleOrganicConversions": 0 }
+        ]
+      }
+    },
+    {
+      "id": "cf_rum_abr_sampling_guard",
+      "ruleRef": "W2-CF-Free-RUM",
+      "description": "Cloudflare rumPageloadEventsAdaptiveGroups queries over wide spans may trigger ABR sampling (sampleInterval > 1). The adapter must warn or split into <=4–7 day windows until sampleInterval === 1 (or flag historical retention sampling).",
+      "input": {
+        "rows": [
+          { "dateUtc": "2026-12-23", "country": "US", "count": 20, "visits": 10, "avgSampleInterval": 10 },
+          { "dateUtc": "2026-12-24", "country": "US", "count": 11, "visits": 6, "avgSampleInterval": 1 }
+        ]
+      },
+      "expected": {
+        "dateStatuses": [
+          { "dateUtc": "2026-12-23", "exact": false, "action": "retry_short_window_or_flag_sampled" },
+          { "dateUtc": "2026-12-24", "exact": true, "action": "accept" }
+        ]
+      }
+    }
+  ]
+}

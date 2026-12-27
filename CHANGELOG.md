@@ -1,6 +1,23 @@
 # Changelog
 
-本仓库记录的是**本地归因与流量巡检工作台蓝图原则、架构决策与实战避坑规则**的演进，不维护绑定特定技术栈的模板代码。
+本仓库记录的是**本地归因与流量巡检工作台蓝图原则、架构决策与实战避坑规则**的演进，不维护绑定特定技术栈的模板代码（仅提供栈无关的 `schema/sqlite-v1.sql` 与 `tests/golden-fixtures.json` 契约）。
+
+## v1.1.0 · 2026-12-27
+
+基于外部深度审查评估与 2026 年末平台变更实测核验完成的审计升级：
+
+- **新增栈无关可执行契约**：
+  - 新增 [`schema/sqlite-v1.sql`](./schema/sqlite-v1.sql)（显式时区表名、`data_state` 成熟度字段与 4 天滚动回补、多站分区快照索引、离线 ASN 列、`sample_interval` 列、零 PII/零裸 IP）；
+  - 新增 [`tests/golden-fixtures.json`](./tests/golden-fixtures.json)（8 组核心边界断言：纯自测回退、跨层净合表、Firefox 155 正则防误杀、Wilson 95% 区间门控、GSC 4 信号机器点击、零追踪无 `NaN`、`landingPage` 关联、RUM 采样预警）。
+- **GSC 上游防污染与跨源归因硬锁（W3 / W4A）**：
+  - 新增第 7–8 条统计防失真红线：**GSC 4 信号机器人“幽灵点击”预警**（`date×device×country×page` 存储），以及**跨时区隔离 + 4 天滚动回补 + `n < 100` 样本充分度门控（Wilson 95% CI）**；
+  - 模块 ③ 补入匿名长尾词上限与 `dataState`/分页；模块 ④ 硬性锁定 GSC `page` `LEFT JOIN` GA4 `landingPage`（限 `Organic Search / google`，严禁 `pagePath`）；模块 ⑤ 标注 `runFunnelReport` 为 `v1alpha`（优先 `v1beta`）；模块 ⑥ 升级为可选同源 `HttpOnly` Cookie + 表单隐藏字段脱敏归因桥；模块 ⑧ 并行纳入 GA4 原生 `AI Assistant` + 自定义正则双口径与 `Generative AI pages report (BETA)` 边界；
+  - 前置防污染核对由 4 项扩为 5 项（接入 GA4 2026-09 原生 `Hostname Include` 白名单与冷启动 `Device-based` 报告身份）。
+- **2026 爬虫生态、Cloudflare Free 边界与 GDPR 内存清洗（W2 / W4B / W5 / W6）**：
+  - Google 官方 IP JSON 更新为 `common-crawlers.json`（预警旧 `googlebot.json` 已弃用迁址、未跟随重定向易失效或陈旧），补齐 Anthropic `claude.com/crawling/bots.json` 与 Perplexity `perplexity.ai/*.json`，校准 `Web Bot Auth`（RFC 9421）为辅助信号；
+  - 新增 Cloudflare 2026-09-15 AI Crawl Control 三分类警告（用 `Disallow AI Training` 勿误用硬 `Block` 误伤 `Googlebot`）、HTML 限速建议放宽至 `15–20 reqs / 10s` 或 Challenge、Free 套餐禁查 `firewallEventsAdaptiveGroups`（改用 `firewallEventsAdaptive`）、RUM 短窗核查 `avg { sampleInterval } = 1` 及响应状态码加总防截断校验；
+  - 源站清洗纳入离线免费 ASN 标注（`datacenter_suspected`），并在 W2 明确 **GDPR / *Breyer* 动态 IP 约束**（24h 轮换盐哈希、ASN 与聚合 100% 在远端 VPS 内存完成）；
+  - W5 补充成熟轻量图表库（ECharts / Observable Plot）选型权衡，W6 重构为冷启动友好的 **Phase 0 → Phase 3** 路线并扩充速查表至 19 类高频大坑。
 
 ## v1.0.0 · 2026-12-26
 
